@@ -3,7 +3,6 @@
 /**
  * TypeRuntimeBranchTest.php
  *
- * @since     2026-04-30
  * @category  Library
  * @package   PdfFilter
  * @author    Nicola Asuni <info@tecnick.com>
@@ -22,7 +21,6 @@ use PHPUnit\Framework\Attributes\RunInSeparateProcess;
 /**
  * Filter decoder runtime branch test
  *
- * @since     2026-04-30
  * @category  Library
  * @package   PdfFilter
  * @author    Nicola Asuni <info@tecnick.com>

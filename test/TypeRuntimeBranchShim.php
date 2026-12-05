@@ -3,7 +3,6 @@
 /**
  * TypeRuntimeBranchShim.php
  *
- * @since     2026-04-30
  * @category  Library
  * @package   PdfFilter
  * @author    Nicola Asuni <info@tecnick.com>

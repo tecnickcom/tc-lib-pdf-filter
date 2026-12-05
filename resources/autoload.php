@@ -7,7 +7,6 @@ declare(strict_types=1);
  *
  * Autoloader for the Com\Tecnick classes installed as system packages.
  *
- * @since     2015-03-04
  * @category  Library
  * @package   PdfFilter
  * @author    Nicola Asuni <info@tecnick.com>

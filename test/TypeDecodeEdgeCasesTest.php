@@ -3,7 +3,6 @@
 /**
  * TypeDecodeEdgeCasesTest.php
  *
- * @since     2026-04-19
  * @category  Library
  * @package   PdfFilter
  * @author    Nicola Asuni <info@tecnick.com>
@@ -19,7 +18,6 @@ namespace Test;
 /**
  * Filter decoder edge case test
  *
- * @since     2026-04-19
  * @category  Library
  * @package   PdfFilter
  * @author    Nicola Asuni <info@tecnick.com>

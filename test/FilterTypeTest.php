@@ -3,7 +3,6 @@
 /**
  * FilterTypeTest.php
  *
- * @since     2026-07-17
  * @category  Library
  * @package   PdfFilter
  * @author    Nicola Asuni <info@tecnick.com>
@@ -22,7 +21,6 @@ use Com\Tecnick\Pdf\Filter\FilterType;
 /**
  * FilterType enum test
  *
- * @since     2026-07-17
  * @category  Library
  * @package   PdfFilter
  * @author    Nicola Asuni <info@tecnick.com>

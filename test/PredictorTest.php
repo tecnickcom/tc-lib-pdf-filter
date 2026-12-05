@@ -3,7 +3,6 @@
 /**
  * PredictorTest.php
  *
- * @since     2026-08-27
  * @category  Library
  * @package   PdfFilter
  * @author    Nicola Asuni <info@tecnick.com>
@@ -22,7 +21,6 @@ use Com\Tecnick\Pdf\Filter\Predictor;
 /**
  * Predictor class test
  *
- * @since     2026-08-27
  * @category  Library
  * @package   PdfFilter
  * @author    Nicola Asuni <info@tecnick.com>

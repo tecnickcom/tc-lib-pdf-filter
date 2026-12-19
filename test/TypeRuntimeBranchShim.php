@@ -127,9 +127,9 @@ function tempnam(string $directory, string $prefix)
 
 /**
  * @param array{
- *   0?: array{0: 'file', 1: non-empty-string, 2?: 'r'|'w'}|array{0: 'pipe', 1: 'r'|'w'}|object|resource,
- *   1?: array{0: 'file', 1: non-empty-string, 2?: 'r'|'w'}|array{0: 'pipe', 1: 'r'|'w'}|object|resource,
- *   2?: array{0: 'file', 1: non-empty-string, 2?: 'r'|'w'}|array{0: 'pipe', 1: 'r'|'w'}|object|resource
+ *   0?: array{0: 'file', 1: non-empty-string, 2: 'r'|'w'}|array{0: 'pipe', 1: 'r'|'w'}|object|resource,
+ *   1?: array{0: 'file', 1: non-empty-string, 2: 'r'|'w'}|array{0: 'pipe', 1: 'r'|'w'}|object|resource,
+ *   2?: array{0: 'file', 1: non-empty-string, 2: 'r'|'w'}|array{0: 'pipe', 1: 'r'|'w'}|object|resource
  * }                                                                                     $descriptorSpec
  * @param array<array-key, mixed>|null                                                   $pipes
  * @param array<string, string>|null                                                    $envVars

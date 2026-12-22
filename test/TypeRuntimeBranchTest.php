@@ -108,12 +108,14 @@ class TypeRuntimeBranchTest extends TestUtil
         return substr($tiffBlob, $stripOffset, $stripByteCount);
     }
 
+    #[\Override]
     protected function setUp(): void
     {
         parent::setUp();
         \Com\Tecnick\Pdf\Filter\Type\RuntimeShim::reset();
     }
 
+    #[\Override]
     protected function tearDown(): void
     {
         \Com\Tecnick\Pdf\Filter\Type\RuntimeShim::reset();

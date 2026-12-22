@@ -869,6 +869,7 @@ class TypeDecodeEdgeCasesTest extends TestUtil
         }
 
         $obj = new class extends \Com\Tecnick\Pdf\Filter\Type\CcittFax {
+            #[\Override]
             protected function newImagick(): \Imagick
             {
                 throw new \ImagickException('forced imagick failure');
@@ -891,6 +892,7 @@ class TypeDecodeEdgeCasesTest extends TestUtil
         }
 
         $obj = new class extends \Com\Tecnick\Pdf\Filter\Type\Jpx {
+            #[\Override]
             protected function newImagick(): \Imagick
             {
                 throw new \ImagickException('forced imagick failure');

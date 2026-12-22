@@ -44,7 +44,7 @@ Please follow the [Security Policy](SECURITY.md) and report them privately.
 
 ### Requirements
 
-- PHP **≥ 8.2** with the `zlib` and `pcre` extensions
+- PHP **≥ 8.3** with the `zlib` and `pcre` extensions
 - [Composer](https://getcomposer.org/) v2
 - `make`, `git`
 - `gawk` (used by `make versionup`)

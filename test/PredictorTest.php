@@ -448,6 +448,43 @@ class PredictorTest extends TestUtil
     }
 
     /**
+     * Rows longer than the segment unpacked at a time keep their left and upper neighbours.
+     *
+     * @throws \Com\Tecnick\Pdf\Filter\Exception
+     */
+    public function testPredictorReversesLongRows(): void
+    {
+        $obj = new Predictor();
+        $rows = [];
+        for ($y = 0; $y < 3; ++$y) {
+            $row = '';
+            for ($x = 0; $x < 21_000; ++$x) {
+                $row .= \chr((($x * $x) + ($y * 31) + ($x >> 5)) & 0xFF);
+            }
+
+            $rows[] = $row;
+        }
+
+        $expected = \implode('', $rows);
+        foreach ([1, 2, 3, 4] as $tag) {
+            $params = ['Predictor' => 15, 'Colors' => 3, 'Columns' => 7000];
+            $this->assertSame($expected, $obj->apply($this->encodePng($rows, $tag, 3), $params), 'tag ' . $tag);
+        }
+
+        // each component holds the running sum of the differences
+        $params = ['Predictor' => 2, 'Colors' => 1, 'Columns' => 20_000];
+        $sums = '';
+        $words = '';
+        for ($x = 1; $x <= 20_000; ++$x) {
+            $sums .= \chr($x & 0xFF);
+            $words .= \pack('n', $x);
+        }
+
+        $this->assertSame($sums, $obj->apply(\str_repeat("\x01", 20_000), $params));
+        $this->assertSame($words, $obj->apply(\str_repeat("\x00\x01", 20_000), $params + ['BitsPerComponent' => 16]));
+    }
+
+    /**
      * With one sample per row the prediction stride spans the whole row, so
      * every byte falls in the no-left-neighbour prologue.
      *

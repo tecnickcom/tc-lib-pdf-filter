@@ -49,6 +49,11 @@ class Predictor
     private const int MAX_COLUMNS = 0x7FFF_FFFF;
 
     /**
+     * @var int Smallest number of bytes of a row unpacked at a time.
+     */
+    private const int SEGMENT = 8192;
+
+    /**
      * Reverse the predictor described by the DecodeParms.
      *
      * @param string               $data   Decompressed data.
@@ -146,22 +151,41 @@ class Predictor
             throw new PPException('TIFF Predictor 2 requires BitsPerComponent 8 or 16');
         }
 
+        // bytes to the left neighbour of a component
+        $stride = $colors * \intdiv($bpc, 8);
+        $segment = $this->segmentLength($stride);
+        $length = \strlen($data);
         $out = '';
-        $rows = \str_split($data, \max(1, $rowlen));
-        foreach ($rows as $row) {
-            $out .= $bpc === 8 ? $this->tiffRowEightBit($row, $colors) : $this->tiffRowSixteenBit($row, $colors);
+        for ($start = 0; $start < $length; $start += $rowlen) {
+            $end = \min($start + $rowlen, $length);
+            for ($pos = $start; $pos < $end; $pos += $segment) {
+                $left = $pos === $start ? '' : \substr($out, -$stride);
+                $row = $left . \substr($data, $pos, \min($segment, $end - $pos));
+                $row = $bpc === 8 ? $this->tiffRowEightBit($row, $colors) : $this->tiffRowSixteenBit($row, $colors);
+                $out .= $left === '' ? $row : \substr($row, $stride);
+            }
         }
 
         return $out;
     }
 
     /**
-     * Reverse horizontal differencing over one row of 8-bit components.
+     * Number of bytes of a row to unpack at a time: a multiple of the prediction stride.
      *
-     * @param string $row    Predicted row.
+     * @param int $stride Bytes to the left neighbour.
+     */
+    private function segmentLength(int $stride): int
+    {
+        return $stride * \max(1, \intdiv(self::SEGMENT, \max(1, $stride)));
+    }
+
+    /**
+     * Reverse horizontal differencing over a row segment of 8-bit components.
+     *
+     * @param string $row    Decoded sample to the left, if any, followed by the predicted segment.
      * @param int    $colors Colour components per sample.
      *
-     * @return string Row with the prediction removed.
+     * @return string Segment with the prediction removed, including the sample to the left, if any.
      */
     private function tiffRowEightBit(string $row, int $colors): string
     {
@@ -176,12 +200,12 @@ class Predictor
     }
 
     /**
-     * Reverse horizontal differencing over one row of 16-bit components.
+     * Reverse horizontal differencing over a row segment of 16-bit components.
      *
-     * @param string $row    Predicted row.
+     * @param string $row    Decoded sample to the left, if any, followed by the predicted segment.
      * @param int    $colors Colour components per sample.
      *
-     * @return string Row with the prediction removed.
+     * @return string Segment with the prediction removed, including the sample to the left, if any.
      */
     private function tiffRowSixteenBit(string $row, int $colors): string
     {

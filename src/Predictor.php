@@ -238,12 +238,39 @@ class Predictor
      */
     private function pngPredictor(string $data, int $bpp, int $rowlen): string
     {
-        $length = \strlen($data);
-        // checked before the row buffer is sized from $rowlen
-        if (($rowlen + 1) > $length) {
-            throw new PPException('invalid code: truncated predictor row');
+        if ($rowlen <= self::SEGMENT) {
+            return $this->pngShortRows($data, $bpp, $rowlen);
         }
 
+        $length = \strlen($data);
+        $out = '';
+        for ($pos = 0; $pos < $length; $pos += 1 + $rowlen) {
+            if (($pos + 1 + $rowlen) > $length) {
+                throw new PPException('invalid code: truncated predictor row');
+            }
+
+            $this->pngRow($data, $pos, $out, $bpp, $rowlen);
+        }
+
+        return $out;
+    }
+
+    /**
+     * Reverse the PNG predictors over rows that fit in one segment.
+     *
+     * Each row is preceded by $bpp bytes set to 0, as is the row above the first one.
+     *
+     * @param string $data   Predicted data, each row prefixed by its tag byte.
+     * @param int    $bpp    Bytes per pixel (prediction stride).
+     * @param int    $rowlen Bytes per row, excluding the tag byte.
+     *
+     * @return string Data with the prediction removed.
+     *
+     * @throws PPException
+     */
+    private function pngShortRows(string $data, int $bpp, int $rowlen): string
+    {
+        $length = \strlen($data);
         $margin = \str_repeat("\x00", \max(0, $bpp));
         $prev = \array_fill(0, \max(0, $bpp + $rowlen), 0);
         $out = '';
@@ -258,6 +285,43 @@ class Predictor
         }
 
         return $out;
+    }
+
+    /**
+     * Reverse one PNG-predicted row and append it to the output.
+     *
+     * The row is processed in segments, each preceded by the $bpp bytes to its left. The bytes
+     * to the left of the row and above the first row are 0.
+     *
+     * @param string $data   Predicted data.
+     * @param int    $pos    Offset of the tag byte (0 to 4) of the row.
+     * @param string $out    Rows already decoded.
+     * @param int    $bpp    Bytes per pixel (prediction stride).
+     * @param int    $rowlen Bytes per row.
+     *
+     * @throws PPException
+     */
+    private function pngRow(string $data, int $pos, string &$out, int $bpp, int $rowlen): void
+    {
+        $tag = \ord($data[$pos] ?? '');
+        ++$pos;
+        if ($tag === 0) {
+            $out .= \substr($data, $pos, $rowlen);
+            return;
+        }
+
+        $segment = $this->segmentLength($bpp);
+        $margin = \str_repeat("\x00", \max(0, $bpp));
+        $above = \strlen($out) - $rowlen;
+        for ($start = 0; $start < $rowlen; $start += $segment) {
+            $count = \min($segment, $rowlen - $start);
+            $left = $start === 0 ? $margin : \substr($out, -$bpp);
+            $row = $this->toBytes($left . \substr($data, $pos + $start, $count));
+            // the Sub filter does not use the row above
+            $prev = $tag === 1 ? [] : $this->toBytes($this->bytesAbove($out, $above, $start, $bpp, $count));
+            $row = $this->pngSegment($tag, $row, $prev, $bpp);
+            $out .= \substr(\pack('C*', ...$row), $bpp);
+        }
     }
 
     /**
@@ -282,6 +346,28 @@ class Predictor
             4 => $this->pngRowPaeth($row, $prev, $bpp),
             default => throw new PPException('invalid code: unknown predictor row tag ' . $tag),
         };
+    }
+
+    /**
+     * Return the decoded bytes above a row segment and above the $bpp bytes to its left.
+     *
+     * @param string $out   Rows already decoded.
+     * @param int    $above Offset of the row above, negative for the first row.
+     * @param int    $start Offset of the segment in the row.
+     * @param int    $bpp   Bytes per pixel (prediction stride).
+     * @param int    $count Bytes in the segment.
+     */
+    private function bytesAbove(string $out, int $above, int $start, int $bpp, int $count): string
+    {
+        if ($above < 0) {
+            return \str_repeat("\x00", \max(0, $bpp + $count));
+        }
+
+        if ($start === 0) {
+            return \str_repeat("\x00", \max(0, $bpp)) . \substr($out, $above, $count);
+        }
+
+        return \substr($out, $above + $start - $bpp, $bpp + $count);
     }
 
     /**

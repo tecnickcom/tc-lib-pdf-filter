@@ -485,6 +485,39 @@ class PredictorTest extends TestUtil
     }
 
     /**
+     * The memory used is a small multiple of the data size, whatever the row length.
+     *
+     * @throws \Com\Tecnick\Pdf\Filter\Exception
+     */
+    public function testPredictorMemoryDoesNotDependOnTheRowLength(): void
+    {
+        $obj = new Predictor();
+        $columns = 1_000_000;
+        $cases = [
+            'TIFF 8' => [2, 8, $columns, \str_repeat("\x00", $columns)],
+            'TIFF 16' => [2, 16, \intdiv($columns, 2), \str_repeat("\x00", $columns)],
+        ];
+        foreach ([0, 1, 2, 3, 4] as $tag) {
+            $row = \chr($tag) . \str_repeat("\x00", $columns);
+            $cases['PNG ' . $tag] = [12, 8, $columns, $row . $row];
+        }
+
+        foreach ($cases as $name => [$predictor, $bits, $width, $data]) {
+            \memory_reset_peak_usage();
+            $before = \memory_get_usage();
+            $out = $obj->apply($data, [
+                'Predictor' => $predictor,
+                'BitsPerComponent' => $bits,
+                'Columns' => $width,
+            ]);
+            $peak = \memory_get_peak_usage() - $before;
+
+            $this->assertSame(\intdiv(\strlen($data), $columns) * $columns, \strlen($out), $name);
+            $this->assertLessThan(4 * \strlen($data), $peak, $name);
+        }
+    }
+
+    /**
      * With one sample per row the prediction stride spans the whole row, so
      * every byte falls in the no-left-neighbour prologue.
      *

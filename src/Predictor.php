@@ -244,48 +244,42 @@ class Predictor
             throw new PPException('invalid code: truncated predictor row');
         }
 
+        $margin = \str_repeat("\x00", \max(0, $bpp));
+        $prev = \array_fill(0, \max(0, $bpp + $rowlen), 0);
         $out = '';
-        $prev = \array_fill(0, \max(0, $rowlen), 0);
-        $pos = 0;
-
-        while ($pos < $length) {
+        for ($pos = 0; $pos < $length; $pos += 1 + $rowlen) {
             if (($pos + 1 + $rowlen) > $length) {
                 throw new PPException('invalid code: truncated predictor row');
             }
 
-            $tag = \ord($data[$pos]);
-            $row = $this->toBytes(\substr($data, $pos + 1, $rowlen));
-            $pos += 1 + $rowlen;
-
-            $row = $this->pngRow($tag, $row, $prev, $bpp, $rowlen);
-            $out .= \pack('C*', ...$row);
-            $prev = $row;
+            $row = $this->toBytes($margin . \substr($data, $pos + 1, $rowlen));
+            $prev = $this->pngSegment(\ord($data[$pos] ?? ''), $row, $prev, $bpp);
+            $out .= \substr(\pack('C*', ...$prev), $bpp);
         }
 
         return $out;
     }
 
     /**
-     * Reverse one PNG-predicted row.
+     * Reverse the row filter identified by the tag over a row segment.
      *
-     * @param int             $tag    Row algorithm tag (0 to 4).
-     * @param array<int, int> $row    Predicted row bytes.
-     * @param array<int, int> $prev   Bytes of the row above, already decoded.
-     * @param int             $bpp    Bytes per pixel (prediction stride).
-     * @param int             $rowlen Bytes per row.
+     * @param int             $tag  Row algorithm tag (0 to 4).
+     * @param array<int, int> $row  Left bytes followed by the predicted segment.
+     * @param array<int, int> $prev Decoded bytes above $row.
+     * @param int             $bpp  Bytes per pixel (prediction stride).
      *
-     * @return array<int, int> Row with the prediction removed.
+     * @return array<int, int> Segment with the prediction removed, including the left bytes.
      *
      * @throws PPException
      */
-    private function pngRow(int $tag, array $row, array $prev, int $bpp, int $rowlen): array
+    private function pngSegment(int $tag, array $row, array $prev, int $bpp): array
     {
         return match ($tag) {
             0 => $row,
-            1 => $this->pngRowSub($row, $bpp, $rowlen),
-            2 => $this->pngRowUp($row, $prev, $rowlen),
-            3 => $this->pngRowAverage($row, $prev, $bpp, $rowlen),
-            4 => $this->pngRowPaeth($row, $prev, $bpp, $rowlen),
+            1 => $this->pngRowSub($row, $bpp),
+            2 => $this->pngRowUp($row, $prev, $bpp),
+            3 => $this->pngRowAverage($row, $prev, $bpp),
+            4 => $this->pngRowPaeth($row, $prev, $bpp),
             default => throw new PPException('invalid code: unknown predictor row tag ' . $tag),
         };
     }
@@ -306,17 +300,15 @@ class Predictor
     /**
      * Reverse row filter 1 (Sub): each byte was differenced against the one $bpp to its left.
      *
-     * The first $bpp bytes have no left neighbour and are left unchanged.
+     * @param array<int, int> $row Left bytes followed by the predicted segment.
+     * @param int             $bpp Bytes per pixel (prediction stride).
      *
-     * @param array<int, int> $row    Predicted row bytes.
-     * @param int             $bpp    Bytes per pixel (prediction stride).
-     * @param int             $rowlen Bytes per row.
-     *
-     * @return array<int, int> Row with the prediction removed.
+     * @return array<int, int> Segment with the prediction removed, including the left bytes.
      */
-    private function pngRowSub(array $row, int $bpp, int $rowlen): array
+    private function pngRowSub(array $row, int $bpp): array
     {
-        for ($i = $bpp; $i < $rowlen; ++$i) {
+        $count = \count($row);
+        for ($i = $bpp; $i < $count; ++$i) {
             $row[$i] = (($row[$i] ?? 0) + ($row[$i - $bpp] ?? 0)) & 0xFF;
         }
 
@@ -326,15 +318,16 @@ class Predictor
     /**
      * Reverse row filter 2 (Up): each byte was differenced against the byte above it.
      *
-     * @param array<int, int> $row    Predicted row bytes.
-     * @param array<int, int> $prev   Bytes of the row above, already decoded.
-     * @param int             $rowlen Bytes per row.
+     * @param array<int, int> $row  Left bytes followed by the predicted segment.
+     * @param array<int, int> $prev Decoded bytes above $row.
+     * @param int             $bpp  Bytes per pixel (prediction stride).
      *
-     * @return array<int, int> Row with the prediction removed.
+     * @return array<int, int> Segment with the prediction removed, including the left bytes.
      */
-    private function pngRowUp(array $row, array $prev, int $rowlen): array
+    private function pngRowUp(array $row, array $prev, int $bpp): array
     {
-        for ($i = 0; $i < $rowlen; ++$i) {
+        $count = \count($row);
+        for ($i = $bpp; $i < $count; ++$i) {
             $row[$i] = (($row[$i] ?? 0) + ($prev[$i] ?? 0)) & 0xFF;
         }
 
@@ -344,23 +337,16 @@ class Predictor
     /**
      * Reverse row filter 3 (Average): the predictor is floor((left + up) / 2).
      *
-     * Over the first $bpp bytes the left neighbour is 0, so it reduces to up >> 1.
+     * @param array<int, int> $row  Left bytes followed by the predicted segment.
+     * @param array<int, int> $prev Decoded bytes above $row.
+     * @param int             $bpp  Bytes per pixel (prediction stride).
      *
-     * @param array<int, int> $row    Predicted row bytes.
-     * @param array<int, int> $prev   Bytes of the row above, already decoded.
-     * @param int             $bpp    Bytes per pixel (prediction stride).
-     * @param int             $rowlen Bytes per row.
-     *
-     * @return array<int, int> Row with the prediction removed.
+     * @return array<int, int> Segment with the prediction removed, including the left bytes.
      */
-    private function pngRowAverage(array $row, array $prev, int $bpp, int $rowlen): array
+    private function pngRowAverage(array $row, array $prev, int $bpp): array
     {
-        $head = \min($bpp, $rowlen);
-        for ($i = 0; $i < $head; ++$i) {
-            $row[$i] = (($row[$i] ?? 0) + (($prev[$i] ?? 0) >> 1)) & 0xFF;
-        }
-
-        for ($i = $bpp; $i < $rowlen; ++$i) {
+        $count = \count($row);
+        for ($i = $bpp; $i < $count; ++$i) {
             $row[$i] = (($row[$i] ?? 0) + ((($row[$i - $bpp] ?? 0) + ($prev[$i] ?? 0)) >> 1)) & 0xFF;
         }
 
@@ -370,24 +356,16 @@ class Predictor
     /**
      * Reverse row filter 4 (Paeth): the neighbour closest to the linear estimate.
      *
-     * Over the first $bpp bytes the left and upper-left neighbours are 0, which
-     * reduces the predictor to the byte above.
+     * @param array<int, int> $row  Left bytes followed by the predicted segment.
+     * @param array<int, int> $prev Decoded bytes above $row.
+     * @param int             $bpp  Bytes per pixel (prediction stride).
      *
-     * @param array<int, int> $row    Predicted row bytes.
-     * @param array<int, int> $prev   Bytes of the row above, already decoded.
-     * @param int             $bpp    Bytes per pixel (prediction stride).
-     * @param int             $rowlen Bytes per row.
-     *
-     * @return array<int, int> Row with the prediction removed.
+     * @return array<int, int> Segment with the prediction removed, including the left bytes.
      */
-    private function pngRowPaeth(array $row, array $prev, int $bpp, int $rowlen): array
+    private function pngRowPaeth(array $row, array $prev, int $bpp): array
     {
-        $head = \min($bpp, $rowlen);
-        for ($i = 0; $i < $head; ++$i) {
-            $row[$i] = (($row[$i] ?? 0) + ($prev[$i] ?? 0)) & 0xFF;
-        }
-
-        for ($i = $bpp; $i < $rowlen; ++$i) {
+        $count = \count($row);
+        for ($i = $bpp; $i < $count; ++$i) {
             $predicted = $this->paeth($row[$i - $bpp] ?? 0, $prev[$i] ?? 0, $prev[$i - $bpp] ?? 0);
             $row[$i] = (($row[$i] ?? 0) + $predicted) & 0xFF;
         }

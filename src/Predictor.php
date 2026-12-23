@@ -230,8 +230,7 @@ class Predictor
             }
 
             $tag = \ord($data[$pos]);
-            /** @var array<int, int> $row */
-            $row = \array_values((array) \unpack('C*', \substr($data, $pos + 1, $rowlen)));
+            $row = $this->toBytes(\substr($data, $pos + 1, $rowlen));
             $pos += 1 + $rowlen;
 
             $row = $this->pngRow($tag, $row, $prev, $bpp, $rowlen);
@@ -265,6 +264,19 @@ class Predictor
             4 => $this->pngRowPaeth($row, $prev, $bpp, $rowlen),
             default => throw new PPException('invalid code: unknown predictor row tag ' . $tag),
         };
+    }
+
+    /**
+     * Convert a string to the list of its byte values.
+     *
+     * @param string $data Bytes.
+     *
+     * @return array<int, int> Byte values.
+     */
+    private function toBytes(string $data): array
+    {
+        /** @var array<int, int> */
+        return \array_values((array) \unpack('C*', $data));
     }
 
     /**
